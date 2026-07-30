@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cuboid Completion — MathBee rehearsal simulator</title>
+<style>
+:root{
+  --bg:#14161A; --panel:#1D2027; --panel-2:#24272F; --line:#2E323A; --line-2:#3E434D;
+  --ink:#ECEAE5; --ink-2:#9DA0A8; --ink-3:#6B6F78;
+  --sand:#E8A33D; --damage:#E05B3C; --good:#4FA88C;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{padding:0 20px 64px;line-height:1.6}
+.shell{max-width:1080px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 0 16px;border-bottom:1px solid var(--line)}
+.mark{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--sand)}
+.bar h1{margin:0;font-size:27px;font-weight:600;letter-spacing:-.015em}
+.pill{margin-left:auto;display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);border:1px solid var(--line-2);padding:6px 12px;border-radius:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);transition:background .3s}
+.clk{font-family:var(--mono);font-size:14px;color:var(--sand)}
+
+details.rules{border-bottom:1px solid var(--line);padding:14px 0}
+details.rules summary{cursor:pointer;font-size:13px;color:var(--ink-2);font-family:var(--mono);letter-spacing:.05em}
+details.rules summary:hover{color:var(--ink)}
+details.rules ol{margin:12px 0 4px;padding-left:22px;font-size:14.5px;color:var(--ink-2);max-width:80ch}
+details.rules li{margin-bottom:6px}
+details.rules b{color:var(--ink);font-weight:600}
+
+.deck{padding:16px 0;border-bottom:1px solid var(--line)}
+.deck-h{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin:0 0 10px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+button{background:transparent;border:1px solid var(--line-2);color:var(--ink);font-family:var(--sans);
+  font-size:14px;padding:9px 15px;border-radius:3px;cursor:pointer;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){background:var(--panel-2)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--sand);outline-offset:1px}
+button.key{border-color:var(--sand);color:var(--sand)}
+button.on{border-color:var(--sand);background:rgba(232,163,61,.13);color:var(--sand)}
+button.sm{padding:7px 11px;font-size:13px}
+button:disabled{opacity:.32;cursor:not-allowed}
+
+.stage{border:1px solid var(--line);border-radius:6px;margin:18px 0 10px;overflow:hidden;background:#0E1014}
+.stage svg{display:block;width:100%;height:auto}
+
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media (max-width:760px){.tabs{grid-template-columns:repeat(2,1fr)}}
+.tab{background:var(--panel);border:1px solid var(--line);border-top-width:3px;border-radius:5px;
+  padding:9px 12px;cursor:pointer;text-align:left;transition:background .12s}
+.tab:hover{background:var(--panel-2)}
+.tab.sel{background:var(--panel-2);border-color:var(--sand)}
+.tab .nm{font-weight:600;font-size:15px;margin:0}
+.tab .sub{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin:0}
+.tab .st{font-family:var(--mono);font-size:11px;margin:2px 0 0}
+
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-bottom:16px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:15px 17px}
+.task{font-size:17px;font-weight:600;margin:0 0 5px}
+.bw{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+#jig{flex:0 0 250px;max-width:250px;touch-action:none}
+.side{display:flex;flex-direction:column;gap:8px;align-items:center}
+#tray{width:56px;height:56px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+#tray:active{cursor:grabbing}
+.tl{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);text-align:center;line-height:1.5;margin:0;max-width:78px}
+.ghost{position:fixed;width:50px;height:50px;pointer-events:none;z-index:50;opacity:.92;transform:translate(-50%,-62%)}
+#prev{width:172px;height:162px}
+.stat{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.9}
+.stat b{color:var(--ink)} .stat .hi{color:var(--sand)} .stat .dm{color:var(--damage)} .stat .ok{color:var(--good)}
+.cue{font-size:13.5px;color:var(--ink-2);margin:11px 0 0;min-height:38px}
+.count{width:70px;background:var(--panel-2);border:1px solid var(--line-2);color:var(--ink);
+  font-family:var(--mono);font-size:16px;padding:7px 9px;border-radius:3px;text-align:center}
+.log{font-size:13px;color:var(--ink-2);margin:12px 0 0;padding:0;list-style:none}
+.log li{padding:5px 0;border-bottom:1px solid var(--line)}
+.log li:last-child{border-bottom:none}
+.legend{display:flex;flex-wrap:wrap;gap:5px 20px;margin:0 0 18px;font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:13px;height:13px;border-radius:2px;display:inline-block}
+footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px;max-width:82ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<div class="bar">
+  <span class="mark">MathBee · Visual</span>
+  <h1>Cuboid Completion</h1>
+  <span class="pill"><span class="dot" id="dot"></span><span id="state">inspecting</span><span class="clk" id="clk"></span></span>
+</div>
+
+<details class="rules">
+  <summary>How the game plays</summary>
+  <ol>
+    <li>A solid built from unit cubes turns slowly on a platform at the centre of the floor, with a chunk missing. Four contestants stand at podiums around it and can see it from every side as it rotates.</li>
+    <li>Each contestant <b>declares how many cubes are missing</b> before touching a single block.</li>
+    <li>They build the complement from an oversupplied set of cubes, on a clock. <b>A cube cannot float</b> — it rests on the floor of the jig or on top of another cube.</li>
+    <li>Before placing, they choose the <b>orientation</b> the piece goes in. Turning and tipping are free; getting it wrong is not.</li>
+    <li><b>One placement attempt.</b> It seats fully or it does not.</li>
+    <li>Scoring combines a correct declared count with a successful placement, so a lucky fit with a wrong declaration does not score full marks.</li>
+    <li>Rotation is not reflection. A piece built as the <b>mirror image</b> of the void will not go in at any angle — which is the whole Level 2 lesson.</li>
+  </ol>
+</details>
+
+<div class="deck">
+  <p class="deck-h">Round settings</p>
+  <div class="row">
+    <button id="l1">Level 1</button><button id="l2">Level 2</button>
+    <button id="l3">Level 3</button><button id="l4">Level 4</button>
+    <button id="newp" class="key">New solid</button>
+  </div>
+  <div class="row" style="margin-top:11px">
+    <button id="spin" class="sm on">Platform turning</button>
+    <button id="ccw" class="sm">&#8592; turn</button>
+    <button id="cw" class="sm">turn &#8594;</button>
+    <button id="peek" class="sm">Peek · demo aid</button>
+  </div>
+  <div class="row" style="margin-top:11px">
+    <button id="show" class="key">Show what the players might build</button>
+    <button id="place">Place all four</button>
+    <button id="ans">Reveal the answer</button>
+  </div>
+</div>
+
+<div class="stage">
+<svg viewBox="0 0 1000 470" role="img" aria-labelledby="stT">
+  <title id="stT">A partial cuboid turning on a platform at the centre of the studio floor, with four contestants at podiums around it</title>
+  <g id="fixed"></g><g id="solid"></g><g id="cover"></g><g id="pods"></g>
+</svg>
+</div>
+
+<div class="legend">
+  <span><i class="sw" style="background:#E8A33D"></i>outer surface</span>
+  <span><i class="sw" style="background:#D9694C"></i>inside the void</span>
+  <span><i class="sw" style="background:#4FA88C"></i>piece as built</span>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="two">
+  <div class="card">
+    <p class="task" id="task">—</p>
+    <p class="stat" id="tnote"></p>
+    <div class="bw" style="margin-top:10px">
+      <svg id="jig" viewBox="0 0 260 250" role="img" aria-label="Build jig. Drag a cube onto a column to stack it, or click a column to remove its top cube."></svg>
+      <div class="side">
+        <svg id="tray" viewBox="0 0 56 56" aria-label="Draggable unit cube"></svg>
+        <p class="tl">drag onto<br>a column</p>
+        <button id="clr" class="sm">Clear</button>
+      </div>
+      <div class="side">
+        <svg id="prev" viewBox="0 0 172 162" role="img" aria-label="The piece in the orientation it will be inserted"></svg>
+        <p class="tl">as it goes in</p>
+        <div class="row" style="justify-content:center">
+          <button id="turn" class="sm">Turn</button><button id="tip" class="sm">Tip</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <span class="stat">Declared missing</span>
+      <input class="count" type="number" id="dec" min="0" max="27" value="0">
+      <span class="stat" id="built">built 0</span>
+    </div>
+    <p class="cue" id="cue">Drag cubes into the jig. Click a column to take its top cube off.</p>
+  </div>
+
+  <div class="card">
+    <p class="deck-h" style="margin-bottom:10px">Result</p>
+    <p class="stat" id="facts"></p>
+    <ul class="log" id="log" aria-live="polite"></ul>
+  </div>
+</div>
+
+<footer>
+  Design draft for review. Sliding the piece into place is taken as free — a contestant would obviously line it up — so the only choices that matter are the shape they built and the orientation they chose. Because a cube cannot float in the jig, every level here is generated so that the void is buildable in at least one orientation.
+</footer>
+
+</div>
+<script>
+(function(){
+/* ================= rotation group ================= */
+var Rz=function(p){return [-p[1],p[0],p[2]]}, Rx=function(p){return [p[0],-p[2],p[1]]};
+function mkGroup(){
+  var basis=[[1,0,0],[0,1,0],[0,0,1]];
+  var key=function(m){return m.map(function(v){return v.join(',')}).join(';')};
+  var seen={}, list=[], q=[basis];
+  seen[key(basis)]=1; list.push(basis);
+  while(q.length){
+    var m=q.pop();
+    [Rz,Rx].forEach(function(R){
+      var n=m.map(R),k=key(n);
+      if(!seen[k]){seen[k]=1;list.push(n);q.push(n)}
+    });
+  }
+  return list;
+}
+var G=mkGroup();
+function apply(M,c){return [M[0][0]*c[0]+M[1][0]*c[1]+M[2][0]*c[2],
+                            M[0][1]*c[0]+M[1][1]*c[1]+M[2][1]*c[2],
+                            M[0][2]*c[0]+M[1][2]*c[1]+M[2][2]*c[2]]}
+function mul(A,B){return A.map(function(r){return apply(B,r)})}
+function norm(cs){
+  if(!cs.length)return [];
+  var a=Math.min.apply(null,cs.map(function(c){return c[0]})),
+      b=Math.min.apply(null,cs.map(function(c){return c[1]})),
+      d=Math.min.apply(null,cs.map(function(c){return c[2]}));
+  return cs.map(function(c){return [c[0]-a,c[1]-b,c[2]-d]})
+           .sort(function(p,q){return p[0]-q[0]||p[1]-q[1]||p[2]-q[2]})}
+function sg(cs){return norm(cs).map(function(c){return c.join('')}).join('|')}
+function conn(cs){
+  if(cs.length<2)return true;
+  var S={},seen={},q=[cs[0]],n=1;
+  cs.forEach(function(c){S[c.join(',')]=1});
+  seen[cs[0].join(',')]=1;
+  var D=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  while(q.length){
+    var c=q.pop();
+    for(var i=0;i<6;i++){
+      var p=[c[0]+D[i][0],c[1]+D[i][1],c[2]+D[i][2]],k=p.join(',');
+      if(S[k]&&!seen[k]){seen[k]=1;n++;q.push(p)}
+    }
+  }
+  return n===cs.length}
+function stackable(cs){
+  for(var g=0;g<G.length;g++){
+    var o=norm(cs.map(function(c){return apply(G[g],c)})),col={},ok=true,k;
+    o.forEach(function(c){var q=c[0]+','+c[1];(col[q]=col[q]||[]).push(c[2])});
+    for(k in col){
+      var zs=col[k].sort(function(a,b){return a-b});
+      if(zs[0]!==0){ok=false;break}
+      for(var i=1;i<zs.length;i++) if(zs[i]!==zs[i-1]+1){ok=false;break}
+      if(!ok)break;
+    }
+    if(ok)return true;
+  }
+  return false}
+function symOrder(cs){var t=sg(cs),n=0;
+  for(var g=0;g<G.length;g++) if(sg(cs.map(function(c){return apply(G[g],c)}))===t)n++;
+  return n}
+function chiral(cs){
+  var t=sg(cs.map(function(c){return [-c[0],c[1],c[2]]}));
+  for(var g=0;g<G.length;g++) if(sg(cs.map(function(c){return apply(G[g],c)}))===t)return false;
+  return true}
+
+/* ================= puzzle ================= */
+var LEV_CFG=[
+  {W:4,D:3,H:2,n:3,inner:false,chi:false,timed:false,note:'A convex void, in full view as the platform turns.'},
+  {W:4,D:4,H:3,n:5,inner:false,chi:true, timed:false,note:'The void is chiral — its mirror image will not go in at any angle.'},
+  {W:5,D:4,H:3,n:5,inner:false,chi:false,timed:true, note:'Twenty seconds to look, then the platform is covered. Memory on top of geometry.'},
+  {W:5,D:5,H:4,n:6,inner:true, chi:false,timed:false,note:'The void is interior, reachable through a single opening. It is never fully visible — infer it from the exposed faces and the total count.'}
+];
+function makeVoid(W,D,H,n,inner){
+  var Dd=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  for(var t=0;t<900;t++){
+    var lo=inner?1:0;
+    var s=[lo+Math.floor(Math.random()*Math.max(1,W-2*lo)),
+           lo+Math.floor(Math.random()*Math.max(1,D-2*lo)),
+           lo+Math.floor(Math.random()*Math.max(1,H-2*lo))];
+    var S={},cnt=1,g=0; S[s.join(',')]=1;
+    while(cnt<n&&g++<300){
+      var ks=Object.keys(S), c=ks[Math.floor(Math.random()*ks.length)].split(',').map(Number);
+      var d=Dd[Math.floor(Math.random()*6)], p=[c[0]+d[0],c[1]+d[1],c[2]+d[2]];
+      if(p[0]<0||p[1]<0||p[2]<0||p[0]>=W||p[1]>=D||p[2]>=H)continue;
+      var k=p.join(','); if(!S[k]){S[k]=1;cnt++}
+    }
+    if(cnt!==n)continue;
+    var cells=Object.keys(S).map(function(k){return k.split(',').map(Number)});
+    var ext=function(i){return Math.max.apply(null,cells.map(function(c){return c[i]}))-
+                               Math.min.apply(null,cells.map(function(c){return c[i]}))+1};
+    if(Math.max(ext(0),ext(1),ext(2))>3)continue;
+    if(!conn(cells))continue;
+    if(!stackable(cells))continue;
+    var surf=cells.filter(function(c){return c[0]===0||c[1]===0||c[2]===0||
+      c[0]===W-1||c[1]===D-1||c[2]===H-1}).length;
+    if(inner&&surf!==1)continue;
+    if(!inner&&surf===0)continue;
+    var solid=[];
+    for(var x=0;x<W;x++)for(var y=0;y<D;y++)for(var z=0;z<H;z++)
+      if(!S[x+','+y+','+z])solid.push([x,y,z]);
+    if(!conn(solid))continue;
+    return {cells:cells,set:S,solid:solid,surf:surf};
+  }
+  return null}
+
+/* ================= state ================= */
+var ROSTER=[
+ {n:'Aarav',c:'#8183DC',d:'#5F61B4',sk:'#C08E62',hr:'#332619',bun:false},
+ {n:'Diya', c:'#D0608F',d:'#A64570',sk:'#E0B48C',hr:'#483623',bun:true},
+ {n:'Kabir',c:'#4FA88C',d:'#3A806A',sk:'#A97247',hr:'#3D2C1E',bun:false},
+ {n:'Meera',c:'#5E9AE0',d:'#4576B0',sk:'#EBC9A4',hr:'#4E3B29',bun:true}];
+var CXS=[130,355,645,870], BASE=452;
+var ID=[[1,0,0],[0,1,0],[0,0,1]];
+var LEV=1,P=null,sel=0,locked=false,revealed=false,log=[],theta=0.6,spinning=true;
+var H=[[],[],[],[]], MAT=[ID,ID,ID,ID], DEC=[0,0,0,0], VER=[null,null,null,null];
+var hoverCol=-1,dragging=false,ghost=null,covered=false,peekT=0,lookT=0,tick=null;
+var SIN=Math.sin(32*Math.PI/180), COS=Math.cos(32*Math.PI/180);
+
+var FIX=document.getElementById('fixed'),SOL=document.getElementById('solid'),
+    COV=document.getElementById('cover'),PODS=document.getElementById('pods'),
+    JIG=document.getElementById('jig'),TRAY=document.getElementById('tray'),
+    PREV=document.getElementById('prev'),TABS=document.getElementById('tabs'),
+    FACTS=document.getElementById('facts'),LOG=document.getElementById('log'),
+    CUE=document.getElementById('cue'),TASK=document.getElementById('task'),
+    TNOTE=document.getElementById('tnote'),DECI=document.getElementById('dec'),
+    BUILT=document.getElementById('built'),DOTE=document.getElementById('dot'),
+    STATE=document.getElementById('state'),CLK=document.getElementById('clk');
+
+function hx(a,b,t){
+  var p=function(s){return [parseInt(s.substr(1,2),16),parseInt(s.substr(3,2),16),parseInt(s.substr(5,2),16)]};
+  var A=p(a),B=p(b),o='#';
+  for(var i=0;i<3;i++){var v=Math.round(A[i]+(B[i]-A[i])*t).toString(16);o+=(v.length<2?'0':'')+v}
+  return o}
+
+/* ================= stage ================= */
+function lamp(x){return '<path d="M'+(x-12)+',14 L'+(x+12)+',14 L'+(x+8)+',29 L'+(x-8)+',29 Z" fill="#8A6224"/>'+
+  '<rect x="'+(x-8)+'" y="29" width="16" height="4" rx="1" fill="#E8A33D" opacity="0.9"/>'}
+FIX.innerHTML=
+ '<rect x="0" y="0" width="1000" height="452" fill="#171A1F"/>'+
+ '<rect x="0" y="452" width="1000" height="18" fill="#1E2228"/>'+
+ '<rect x="40" y="6" width="920" height="7" rx="2" fill="#31353E"/>'+
+ [200,350,500,650,800].map(lamp).join('')+
+ '<polygon points="491,33 509,33 660,300 340,300" fill="#FFD79A" opacity="0.07"/>'+
+ '<ellipse cx="500" cy="306" rx="168" ry="34" fill="#22262D"/>'+
+ '<ellipse cx="500" cy="300" rx="152" ry="30" fill="#2A2F37" stroke="#4A4F59"/>'+
+ CXS.map(function(cx){return '<ellipse cx="'+cx+'" cy="454" rx="96" ry="14" fill="#252A31"/>'}).join('');
+
+function proj(px,py,pz,W,D,S,OX,OY,th){
+  var X=(px-W/2)*Math.cos(th)-(py-D/2)*Math.sin(th),
+      Y=(px-W/2)*Math.sin(th)+(py-D/2)*Math.cos(th);
+  return [OX+X*S, OY+(Y*SIN-pz*COS)*S, Y*COS+pz*SIN];
+}
+function drawSolid(){
+  if(!P||covered){SOL.innerHTML='';return}
+  var W=P.W,D=P.D,Hh=P.H;
+  var half=Math.sqrt(W*W+D*D)/2;
+  var S=Math.min(165/half, 190/(2*half*SIN+Hh*COS));
+  var OX=500, OY=296-half*SIN*S;
+  var FD=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  var L=[-0.42,0.62,0.66], faces=[];
+  P.solid.forEach(function(c){
+    for(var f=0;f<6;f++){
+      var d=FD[f], nb=[c[0]+d[0],c[1]+d[1],c[2]+d[2]];
+      var outside=(nb[0]<0||nb[1]<0||nb[2]<0||nb[0]>=W||nb[1]>=D||nb[2]>=Hh);
+      var isVoid=!outside&&!!P.set[nb.join(',')];
+      if(!outside&&!isVoid)continue;
+      var cor;
+      if(f===0)cor=[[1,0,0],[1,1,0],[1,1,1],[1,0,1]];
+      else if(f===1)cor=[[0,0,0],[0,0,1],[0,1,1],[0,1,0]];
+      else if(f===2)cor=[[0,1,0],[0,1,1],[1,1,1],[1,1,0]];
+      else if(f===3)cor=[[0,0,0],[1,0,0],[1,0,1],[0,0,1]];
+      else if(f===4)cor=[[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+      else cor=[[0,0,0],[0,1,0],[1,1,0],[1,0,0]];
+      var pts=cor.map(function(o){return proj(c[0]+o[0],c[1]+o[1],c[2]+o[2],W,D,S,OX,OY,theta)});
+      var dep=pts.reduce(function(a,p){return a+p[2]},0)/4;
+      var NX=d[0]*Math.cos(theta)-d[1]*Math.sin(theta),
+          NY=d[0]*Math.sin(theta)+d[1]*Math.cos(theta), NZ=d[2];
+      var b=Math.max(0,NX*L[0]+NY*L[1]+NZ*L[2]), sh=0.24+0.76*b;
+      var col=isVoid?hx('#5E2214','#F2A88E',sh):hx('#6B4611','#F7CE86',sh);
+      faces.push({d:dep,s:'<polygon points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+
+        '" fill="'+col+'" stroke="#1A1D23" stroke-width="0.6"/>'});
+    }
+  });
+  faces.sort(function(a,b){return a.d-b.d});
+  var ticks='';
+  for(var i=0;i<12;i++){
+    var a=theta+i*Math.PI/6;
+    ticks+='<circle cx="'+(500+Math.cos(a)*146).toFixed(1)+'" cy="'+(300+Math.sin(a)*29*0.9).toFixed(1)+
+      '" r="2.2" fill="#E8A33D" opacity="'+(0.15+0.35*(Math.sin(a)+1)/2).toFixed(2)+'"/>';
+  }
+  SOL.innerHTML=ticks+faces.map(function(f){return f.s}).join('');
+}
+function drawCover(){
+  COV.innerHTML=covered?
+   ('<rect x="330" y="60" width="340" height="248" rx="8" fill="#1B1F26" stroke="#4A4F59" stroke-dasharray="7 5"/>'+
+    '<text x="500" y="180" text-anchor="middle" fill="#4E535C" font-size="40" font-family="ui-monospace,Menlo,monospace">?</text>'+
+    '<text x="500" y="210" text-anchor="middle" fill="#6B6F78" font-size="10" font-family="ui-monospace,Menlo,monospace" letter-spacing="1.6">COVERED</text>'):'';
+}
+function backFig(cx,base,r){
+  var hy=base-140,g='';
+  g+='<ellipse cx="'+cx+'" cy="'+(base+3)+'" rx="30" ry="6" fill="#000" opacity="0.35"/>';
+  g+='<rect x="'+(cx-30)+'" y="'+(base-96)+'" width="12" height="70" rx="6" fill="'+r.d+'"/>';
+  g+='<rect x="'+(cx+18)+'" y="'+(base-96)+'" width="12" height="70" rx="6" fill="'+r.d+'"/>';
+  g+='<circle cx="'+(cx-24)+'" cy="'+(base-26)+'" r="6" fill="'+r.sk+'"/>';
+  g+='<circle cx="'+(cx+24)+'" cy="'+(base-26)+'" r="6" fill="'+r.sk+'"/>';
+  g+='<rect x="'+(cx-21)+'" y="'+(base-112)+'" width="42" height="112" rx="9" fill="'+r.c+'"/>';
+  g+='<ellipse cx="'+cx+'" cy="'+(base-110)+'" rx="21" ry="8" fill="#FFFFFF" opacity="0.10"/>';
+  g+='<rect x="'+(cx-8)+'" y="'+(base-125)+'" width="16" height="16" rx="3" fill="'+r.sk+'"/>';
+  if(r.bun)g+='<circle cx="'+cx+'" cy="'+(hy-20)+'" r="9" fill="'+r.hr+'" stroke="#4E535C" stroke-width="1.3"/>';
+  g+='<circle cx="'+(cx-18)+'" cy="'+(hy+3)+'" r="4.2" fill="'+r.sk+'"/>';
+  g+='<circle cx="'+(cx+18)+'" cy="'+(hy+3)+'" r="4.2" fill="'+r.sk+'"/>';
+  g+='<circle cx="'+cx+'" cy="'+hy+'" r="19" fill="'+r.hr+'" stroke="#4E535C" stroke-width="1.4"/>';
+  g+='<ellipse cx="'+(cx-6)+'" cy="'+(hy-8)+'" rx="8" ry="5" fill="#FFFFFF" opacity="0.13"/>';
+  return g}
+function iso(cells,OX,OY,ux,uy,uz,sh,grid){
+  function pt(a,b,c){return [OX+a*ux-b*ux, OY+(a+b)*uy-c*uz]}
+  function q(a){return a.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')}
+  var g='',x,y;
+  if(grid)for(y=0;y<3;y++)for(x=0;x<3;x++)
+    g+='<polygon points="'+q([pt(x,y,0),pt(x+1,y,0),pt(x+1,y+1,0),pt(x,y+1,0)])+
+       '" fill="none" stroke="#2E323A" stroke-width="0.8"/>';
+  cells.slice().sort(function(a,b){return (a[0]+a[1]+a[2])-(b[0]+b[1]+b[2])}).forEach(function(c){
+    var a=c[0],b=c[1],d=c[2];
+    var Bp=pt(a+1,b,d),C2=pt(a+1,b+1,d),Dp=pt(a,b+1,d),
+        E=pt(a,b,d+1),F=pt(a+1,b,d+1),Gg=pt(a+1,b+1,d+1),Hh=pt(a,b+1,d+1);
+    g+='<polygon points="'+q([E,F,Gg,Hh])+'" fill="'+sh[0]+'" stroke="'+sh[3]+'" stroke-width="0.8"/>';
+    g+='<polygon points="'+q([Bp,C2,Gg,F])+'" fill="'+sh[1]+'" stroke="'+sh[3]+'" stroke-width="0.8"/>';
+    g+='<polygon points="'+q([Dp,C2,Gg,Hh])+'" fill="'+sh[2]+'" stroke="'+sh[3]+'" stroke-width="0.8"/>';
+  });
+  return g}
+function hcells(h){var o=[];for(var i=0;i<9;i++){var x=i%3,y=(i-x)/3;
+  for(var z=0;z<(h[i]||0);z++)o.push([x,y,z])}return o}
+function shade(r){return [r.c,r.d,'#20242B','#1A1D23']}
+var SAND=['#F2BE6E','#C98A2C','#96651E','#7A5417'];
+
+function drawPods(){
+  var g='';
+  ROSTER.forEach(function(r,i){
+    var cx=CXS[i],on=(i===sel);
+    g+='<g opacity="'+(on?1:0.7)+'">';
+    g+=backFig(cx-48,BASE,r);
+    g+='<rect x="'+(cx-94)+'" y="'+(BASE-38)+'" width="188" height="38" rx="4" fill="#282D35" stroke="'+(on?'#E8A33D':'#3E434D')+'"/>';
+    g+='<rect x="'+(cx-94)+'" y="'+(BASE-38)+'" width="188" height="3" fill="'+r.c+'"/>';
+    g+=iso(hcells(H[i]),cx+50,BASE-62,8,4.5,10,shade(r),false);
+    g+='<text x="'+(cx-48)+'" y="'+(BASE-14)+'" text-anchor="middle" fill="'+r.c+'" font-size="12.5" font-weight="600" font-family="system-ui,sans-serif">'+r.n+'</text>';
+    g+='<text x="'+(cx-48)+'" y="'+(BASE-2)+'" text-anchor="middle" fill="#9DA0A8" font-size="10.5" font-family="ui-monospace,Menlo,monospace">'+hcells(H[i]).length+' cubes</text>';
+    g+='</g>';
+  });
+  PODS.innerHTML=g}
+
+/* ================= jig ================= */
+function pt3(a,b,c){return [130+a*30-b*30, 125+(a+b)*17-c*34]}
+function colTop(i){var x=i%3,y=(i-x)/3,h=H[sel][i]||0;
+  return [pt3(x,y,h),pt3(x+1,y,h),pt3(x+1,y+1,h),pt3(x,y+1,h)]}
+function inPoly(p,v){var c=false;
+  for(var i=0,j=v.length-1;i<v.length;j=i++)
+    if(((v[i][1]>p[1])!==(v[j][1]>p[1]))&&
+       (p[0]<(v[j][0]-v[i][0])*(p[1]-v[i][1])/(v[j][1]-v[i][1])+v[i][0]))c=!c;
+  return c}
+function colAt(e){
+  var r=JIG.getBoundingClientRect();
+  var p=[(e.clientX-r.left)/r.width*260,(e.clientY-r.top)/r.height*250];
+  for(var i=8;i>=0;i--) if(inPoly(p,colTop(i)))return i;
+  return -1}
+function oriented(i){return norm(hcells(H[i]).map(function(c){return apply(MAT[i],c)}))}
+function drawJig(){
+  var r=ROSTER[sel];
+  var g=iso(hcells(H[sel]),130,125,30,17,34,shade(r),true);
+  if(dragging&&hoverCol>=0&&(H[sel][hoverCol]||0)<3){
+    var x=hoverCol%3,y=(hoverCol-x)/3,h=H[sel][hoverCol]||0;
+    g+='<polygon points="'+[pt3(x,y,h),pt3(x+1,y,h),pt3(x+1,y+1,h),pt3(x,y+1,h)]
+      .map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+
+      '" fill="#E8A33D" fill-opacity="0.42" stroke="#E8A33D" stroke-width="1.8"/>';
+  }
+  JIG.innerHTML=g;
+  TRAY.innerHTML=iso([[0,0,0]],28,29,15,8,17,SAND,false);
+  var o=oriented(sel);
+  PREV.innerHTML=o.length?iso(o,86,96,20,11,23,shade(r),false)
+    :'<text x="86" y="88" text-anchor="middle" fill="#4E535C" font-size="11" font-family="ui-monospace,Menlo,monospace">nothing built</text>';
+}
+function mkGhost(){
+  ghost=document.createElement('div');ghost.className='ghost';
+  ghost.innerHTML='<svg viewBox="0 0 50 50">'+iso([[0,0,0]],25,25,13,7,15,SAND,false)+'</svg>';
+  document.body.appendChild(ghost)}
+TRAY.addEventListener('pointerdown',function(e){
+  if(locked)return; e.preventDefault(); dragging=true; hoverCol=-1;
+  try{TRAY.setPointerCapture(e.pointerId)}catch(x){}
+  mkGhost(); ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px'});
+TRAY.addEventListener('pointermove',function(e){
+  if(!dragging)return;
+  ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px';
+  var c=colAt(e); if(c!==hoverCol){hoverCol=c;drawJig()}});
+TRAY.addEventListener('pointerup',function(e){
+  if(!dragging)return; dragging=false;
+  if(ghost){ghost.remove();ghost=null}
+  var c=colAt(e);
+  if(c>=0&&(H[sel][c]||0)<3){H[sel][c]=(H[sel][c]||0)+1;refresh()}
+  else{if(c>=0)CUE.textContent='That column is already three cubes high.';drawJig()}
+  hoverCol=-1});
+JIG.addEventListener('pointerdown',function(e){
+  if(locked||dragging)return;
+  var c=colAt(e); if(c>=0&&(H[sel][c]||0)>0){H[sel][c]--;refresh()}});
+JIG.addEventListener('pointermove',function(e){
+  if(dragging||locked){JIG.style.cursor='default';return}
+  var c=colAt(e); JIG.style.cursor=(c>=0&&(H[sel][c]||0)>0)?'pointer':'default'});
+
+/* ================= panels ================= */
+function drawTabs(){
+  TABS.innerHTML=ROSTER.map(function(r,i){
+    var v=VER[i];
+    var st=v?('<span style="color:'+(v.win?'#4FA88C':'#E05B3C')+'">'+(v.win?'it fits':'no fit')+'</span>')
+            :'<span style="color:#6B6F78">building</span>';
+    return '<div class="tab'+(i===sel?' sel':'')+'" data-i="'+i+'" style="border-top-color:'+r.c+'" role="button" tabindex="0">'+
+      '<p class="nm" style="color:'+r.c+'">'+r.n+'</p>'+
+      '<p class="sub">'+hcells(H[i]).length+' cubes · declared '+DEC[i]+'</p>'+
+      '<p class="st">'+st+'</p></div>'}).join('');
+  Array.prototype.forEach.call(TABS.querySelectorAll('.tab'),function(t){
+    t.onclick=function(){sel=+t.getAttribute('data-i');refresh()};
+    t.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();t.onclick()}}})}
+function facts(){
+  if(!P){FACTS.innerHTML='';return}
+  if(!revealed){FACTS.innerHTML='<b>Hidden until the pieces are placed, or revealed.</b>';return}
+  FACTS.innerHTML=
+   'Full cuboid &nbsp;<b>'+P.W+' × '+P.D+' × '+P.H+'</b> = '+(P.W*P.D*P.H)+' cubes<br>'+
+   'Standing on the platform &nbsp;<b>'+P.solid.length+'</b><br>'+
+   'Cubes missing &nbsp;<span class="hi">'+P.cells.length+'</span><br>'+
+   'Orientations that fit &nbsp;<span class="hi">'+P.sym+'</span> of 24<br>'+
+   'Mirror image fits &nbsp;'+(P.chiral?'<span class="dm">no — the void is chiral</span>':'<span class="ok">yes</span>')}
+function say(t){log.unshift(t);LOG.innerHTML=log.slice(0,6).map(function(x){return '<li>'+x+'</li>'}).join('')}
+function tally(s,c){STATE.textContent=s;DOTE.style.background=c}
+function refresh(){
+  drawJig();drawPods();drawTabs();
+  DECI.value=DEC[sel];DECI.disabled=locked;
+  BUILT.textContent='built '+hcells(H[sel]).length;
+  ['clr','turn','tip'].forEach(function(id){document.getElementById(id).disabled=locked})}
+
+/* ================= actions ================= */
+function make(){
+  var cfg=LEV_CFG[LEV-1],v=null;
+  for(var a=0;a<60&&!v;a++){
+    var c=makeVoid(cfg.W,cfg.D,cfg.H,cfg.n,cfg.inner);
+    if(!c)continue;
+    if(cfg.chi&&!chiral(c.cells))continue;
+    v=c;
+  }
+  if(!v)v=makeVoid(cfg.W,cfg.D,cfg.H,cfg.n,false);
+  P={W:cfg.W,D:cfg.D,H:cfg.H,cells:v.cells,set:v.set,solid:v.solid,
+     sym:symOrder(v.cells),chiral:chiral(v.cells)};
+  sel=0;locked=false;revealed=false;log=[];covered=false;
+  H=[[],[],[],[]];MAT=[ID,ID,ID,ID];DEC=[0,0,0,0];VER=[null,null,null,null];
+  document.getElementById('place').disabled=false;
+  LOG.innerHTML='';tally('inspecting','#E8A33D');
+  TASK.textContent='Level '+LEV+' · build the piece that completes it.';
+  TNOTE.textContent=cfg.note;
+  CUE.textContent='Drag cubes into the jig. Click a column to take its top cube off.';
+  lookT=cfg.timed?20:0; CLK.textContent=cfg.timed?'0:20':'';
+  facts();drawSolid();drawCover();refresh();
+  say('New solid, Level '+LEV+'. '+(cfg.timed?'Twenty seconds to look.':'The platform is turning.'))}
+
+function showGuesses(){
+  if(!P||locked)return;
+  /* player 1 builds it right; the others make instructive mistakes */
+  var target=P.cells;
+  function toJig(cells){
+    for(var g=0;g<G.length;g++){
+      var o=norm(cells.map(function(c){return apply(G[g],c)})),h=[0,0,0,0,0,0,0,0,0],ok=true,col={};
+      o.forEach(function(c){var k=c[0]+','+c[1];(col[k]=col[k]||[]).push(c[2])});
+      for(var k in col){var zs=col[k].sort(function(a,b){return a-b});
+        if(zs[0]!==0){ok=false;break}
+        for(var i=1;i<zs.length;i++)if(zs[i]!==zs[i-1]+1){ok=false;break}
+        if(!ok)break;
+        var xy=k.split(',').map(Number); h[xy[1]*3+xy[0]]=zs.length}
+      if(ok&&Math.max.apply(null,o.map(function(c){return c[0]}))<3&&
+             Math.max.apply(null,o.map(function(c){return c[1]}))<3&&
+             Math.max.apply(null,o.map(function(c){return c[2]}))<3)
+        return {h:h,M:G[g]};
+    }
+    return null}
+  var right=toJig(target);
+  var mirror=toJig(target.map(function(c){return [-c[0],c[1],c[2]]}));
+  var short=toJig(target.slice(0,Math.max(1,target.length-1)));
+  var over=toJig(target.concat([[target[0][0],target[0][1],target[0][2]+1]]).filter(function(c,i,a){
+    return a.findIndex(function(q){return q.join()===c.join()})===i}));
+  var plan=[right,mirror||short,short,over||short];
+  for(var i=0;i<4;i++){
+    var p=plan[i]||right;
+    H[i]=p.h.slice(); MAT[i]=ID; DEC[i]=hcells(H[i]).length;
+    /* orient the correct builder properly, leave the others as built */
+    if(i===0){ MAT[i]=G.filter(function(M){
+      return sg(hcells(H[0]).map(function(c){return apply(M,c)}))===sg(target)})[0]||ID }
+  }
+  revealed=true;facts();refresh();
+  say('<b style="color:'+ROSTER[0].c+'">'+ROSTER[0].n+'</b> built the void correctly and turned it to fit.');
+  if(mirror)say('<b style="color:'+ROSTER[1].c+'">'+ROSTER[1].n+'</b> built the <span class="dm">mirror image</span> — '+
+    (P.chiral?'no rotation will seat it.':'it happens to be the same shape, so it still fits.'));
+  say('<b style="color:'+ROSTER[2].c+'">'+ROSTER[2].n+'</b> is a cube short. <b style="color:'+ROSTER[3].c+'">'+
+    ROSTER[3].n+'</b> has one too many.')}
+
+function placeAll(){
+  if(locked||!P)return;
+  locked=true;revealed=true;
+  document.getElementById('place').disabled=true;
+  var want=sg(P.cells), cleared=[];
+  ROSTER.forEach(function(r,i){
+    var o=oriented(i), n=o.length;
+    var fits=(n>0&&sg(o)===want), dOk=(DEC[i]===P.cells.length);
+    VER[i]={win:fits&&dOk,fits:fits,dOk:dOk,n:n};
+    if(VER[i].win)cleared.push(r.n)});
+  say(cleared.length?('<span style="color:#4FA88C">Seated and declared correctly:</span> '+cleared.join(', ')+'.')
+                   :'<span style="color:#E05B3C">Nobody scored full marks.</span>');
+  ROSTER.forEach(function(r,i){
+    var v=VER[i]; if(v.win)return;
+    var why;
+    if(!v.fits&&v.n!==P.cells.length) why=v.n+' cubes against '+P.cells.length+' missing — it cannot seat';
+    else if(!v.fits) why='right number of cubes, wrong shape or wrong orientation';
+    else why='it seated, but declared '+DEC[i]+' rather than '+P.cells.length;
+    say('<b style="color:'+r.c+'">'+r.n+'</b> — '+why+'.')});
+  tally(cleared.length?'seated':'no fit',cleared.length?'#4FA88C':'#E05B3C');
+  CUE.textContent=cleared.length+' of 4 scored full marks. '+P.cells.length+' cubes were missing.';
+  facts();refresh()}
+
+function setLev(){
+  [1,2,3,4].forEach(function(k){document.getElementById('l'+k).className=(LEV===k)?'on':''});
+  make()}
+[1,2,3,4].forEach(function(k){document.getElementById('l'+k).onclick=function(){LEV=k;setLev()}});
+document.getElementById('newp').onclick=make;
+document.getElementById('show').onclick=showGuesses;
+document.getElementById('place').onclick=placeAll;
+document.getElementById('ans').onclick=function(){
+  if(!P)return;revealed=true;covered=false;drawCover();drawSolid();facts();
+  say('Revealed — '+P.cells.length+' cubes missing, '+P.sym+' of 24 orientations fit.')};
+document.getElementById('spin').onclick=function(){
+  spinning=!spinning; this.className='sm'+(spinning?' on':'');
+  this.textContent=spinning?'Platform turning':'Platform still'};
+document.getElementById('cw').onclick=function(){theta+=Math.PI/12;drawSolid()};
+document.getElementById('ccw').onclick=function(){theta-=Math.PI/12;drawSolid()};
+document.getElementById('peek').onclick=function(){
+  if(!covered)return; covered=false; peekT=3; drawCover(); drawSolid();
+  say('Peek used — a demo aid, not part of the game.')};
+document.getElementById('clr').onclick=function(){
+  if(locked)return;H[sel]=[];MAT[sel]=ID;DEC[sel]=0;refresh()};
+document.getElementById('turn').onclick=function(){
+  if(locked)return;MAT[sel]=mul(MAT[sel],[[0,1,0],[-1,0,0],[0,0,1]]);refresh()};
+document.getElementById('tip').onclick=function(){
+  if(locked)return;MAT[sel]=mul(MAT[sel],[[1,0,0],[0,0,1],[0,-1,0]]);refresh()};
+DECI.oninput=function(){DEC[sel]=Math.max(0,Math.min(27,+DECI.value||0));drawTabs()};
+
+tick=setInterval(function(){
+  if(spinning&&!covered){theta+=0.028;drawSolid()}
+  if(lookT>0){
+    lookT-=0.1;
+    CLK.textContent='0:'+String(Math.max(0,Math.ceil(lookT))).padStart(2,'0');
+    if(lookT<=0){covered=true;CLK.textContent='';drawCover();drawSolid();
+      say('<span class="dm">Twenty seconds up.</span> The platform is covered.')}
+  }
+  if(peekT>0){peekT-=0.1; if(peekT<=0){covered=true;drawCover();drawSolid()}}
+},100);
+
+setLev();
+})();
+</script>
+</body>
+</html>
